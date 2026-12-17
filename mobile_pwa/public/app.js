@@ -2,10 +2,12 @@
 
 const TOKEN_STORAGE_KEY = "ksms.mobile.api-token";
 const ACCESS_KEY_STORAGE_KEY = "ksms.mobile.access-key";
+const API_URL_STORAGE_KEY = "ksms.mobile.api-url";
 const COMMENT_DEFAULT = "перемещение ДС ";
 const state = {
   apiToken: "",
   accessKey: "",
+  apiUrl: "",
   employees: [],
   employeesLoaded: false,
 };
@@ -16,6 +18,7 @@ const settingsDialog = document.querySelector("#settings-dialog");
 const settingsForm = document.querySelector("#settings-form");
 const tokenInput = document.querySelector("#api-token");
 const accessKeyInput = document.querySelector("#server-key");
+const apiUrlInput = document.querySelector("#api-url");
 const rememberTokenInput = document.querySelector("#remember-token");
 const cashList = document.querySelector("#cash-list");
 const cashNotice = document.querySelector("#cash-notice");
@@ -31,14 +34,17 @@ function readStoredValue(key) {
 function restoreSettings() {
   state.apiToken = readStoredValue(TOKEN_STORAGE_KEY);
   state.accessKey = readStoredValue(ACCESS_KEY_STORAGE_KEY);
+  state.apiUrl = localStorage.getItem(API_URL_STORAGE_KEY) || "";
   tokenInput.value = state.apiToken;
   accessKeyInput.value = state.accessKey;
+  apiUrlInput.value = state.apiUrl;
   rememberTokenInput.checked = Boolean(localStorage.getItem(TOKEN_STORAGE_KEY));
 }
 
 function openSettings() {
   tokenInput.value = state.apiToken;
   accessKeyInput.value = state.accessKey;
+  apiUrlInput.value = state.apiUrl;
   if (!settingsDialog.open) {
     settingsDialog.showModal();
   }
@@ -56,14 +62,17 @@ function saveValue(key, value, remember) {
 function clearSavedData() {
   localStorage.removeItem(TOKEN_STORAGE_KEY);
   localStorage.removeItem(ACCESS_KEY_STORAGE_KEY);
+  localStorage.removeItem(API_URL_STORAGE_KEY);
   sessionStorage.removeItem(TOKEN_STORAGE_KEY);
   sessionStorage.removeItem(ACCESS_KEY_STORAGE_KEY);
   state.apiToken = "";
   state.accessKey = "";
+  state.apiUrl = "";
   state.employees = [];
   state.employeesLoaded = false;
   tokenInput.value = "";
   accessKeyInput.value = "";
+  apiUrlInput.value = "";
   rememberTokenInput.checked = false;
   employeeSelect.replaceChildren(new Option("Добавьте API-токен", ""));
   cashList.replaceChildren();
@@ -111,6 +120,11 @@ async function parseApiResponse(response) {
   return payload;
 }
 
+function apiRequestUrl(path) {
+  const baseUrl = state.apiUrl.trim().replace(/\/+$/, "");
+  return baseUrl ? `${baseUrl}${path}` : path;
+}
+
 async function apiRequest(path, options = {}) {
   if (!state.apiToken) {
     openSettings();
@@ -124,7 +138,7 @@ async function apiRequest(path, options = {}) {
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(path, {
+  const response = await fetch(apiRequestUrl(path), {
     ...options,
     headers,
     cache: "no-store",
@@ -191,7 +205,7 @@ async function loadCashBalances() {
 
 async function loadCities() {
   try {
-    const response = await fetch("/api/health", { cache: "no-store" });
+    const response = await fetch(apiRequestUrl("/api/health"), { cache: "no-store" });
     const result = await parseApiResponse(response);
     const fragment = document.createDocumentFragment();
     for (const city of result.cities || []) {
@@ -298,9 +312,15 @@ settingsForm.addEventListener("submit", (event) => {
   event.preventDefault();
   state.apiToken = tokenInput.value.trim();
   state.accessKey = accessKeyInput.value.trim();
+  state.apiUrl = apiUrlInput.value.trim();
   const remember = rememberTokenInput.checked;
   saveValue(TOKEN_STORAGE_KEY, state.apiToken, remember);
   saveValue(ACCESS_KEY_STORAGE_KEY, state.accessKey, remember);
+  if (state.apiUrl) {
+    localStorage.setItem(API_URL_STORAGE_KEY, state.apiUrl);
+  } else {
+    localStorage.removeItem(API_URL_STORAGE_KEY);
+  }
   state.employeesLoaded = false;
   settingsDialog.close();
   if (!cashScreen.hidden) {

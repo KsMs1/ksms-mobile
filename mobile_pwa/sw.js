@@ -1,9 +1,9 @@
 "use strict";
 
-const CACHE_NAME = "ksms-mobile-shell-v4";
+const CACHE_NAME = "ksms-mobile-shell-v5";
 const SHELL_FILES = [
   "/",
-  "/app.js?v=3",
+  "/app.js?v=4",
   "/styles.css",
   "/manifest.json",
   "/assets/logo.png",

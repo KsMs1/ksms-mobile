@@ -133,6 +133,16 @@
           <span>Ключ доступа к серверу <small>(если настроен)</small></span>
           <input id="server-key" type="password" autocomplete="new-password" spellcheck="false">
         </label>
+        <label>
+          <span>URL сервера (Yandex Cloud Function):</span>
+          <input
+            id="api-url"
+            type="url"
+            autocomplete="url"
+            spellcheck="false"
+            placeholder="https://functions.yandexcloud.net/..."
+          >
+        </label>
         <p class="security-note">
           Токен хранится только в браузере этого устройства и передаётся серверу только при запросе к МойСклад.
           Для публичного доступа используйте HTTPS; не сохраняйте токен на общем устройстве.
@@ -142,6 +152,6 @@
       </form>
     </dialog>
 
-    <script src="/app.js?v=3" defer></script>
+    <script src="/app.js?v=4" defer></script>
   </body>
 </html>
