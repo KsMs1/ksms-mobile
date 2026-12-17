@@ -79,6 +79,38 @@ function setNotice(element, message, kind = "") {
   }
 }
 
+async function parseApiResponse(response) {
+  const responseBody = await response.text();
+  let payload = {};
+  let isJson = false;
+  try {
+    payload = responseBody ? JSON.parse(responseBody) : {};
+    isJson = true;
+  } catch {
+    // Keep the response body available for useful proxy and hosting errors.
+  }
+  if (!payload || typeof payload !== "object") {
+    payload = {};
+  }
+  if (payload.error && typeof payload.error === "object") {
+    payload.error = payload.error.message || JSON.stringify(payload.error);
+  } else if (!isJson && !response.ok) {
+    const snippet = responseBody.slice(0, 200);
+    payload.error = `HTTP ${response.status}${snippet ? `: ${snippet}` : ""}`;
+  }
+  if (!response.ok) {
+    const error = new Error(payload.error || `HTTP ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+  if (!isJson) {
+    throw new Error(
+      `Invalid JSON response (HTTP ${response.status}): ${responseBody.slice(0, 200)}`,
+    );
+  }
+  return payload;
+}
+
 async function apiRequest(path, options = {}) {
   if (!state.apiToken) {
     openSettings();
@@ -98,18 +130,7 @@ async function apiRequest(path, options = {}) {
     cache: "no-store",
     credentials: "omit",
   });
-  let payload = {};
-  try {
-    payload = await response.json();
-  } catch {
-    payload = {};
-  }
-  if (!response.ok) {
-    const error = new Error(payload.error || `Ошибка сервера (${response.status}).`);
-    error.status = response.status;
-    throw error;
-  }
-  return payload;
+  return parseApiResponse(response);
 }
 
 function formatCurrency(value) {
@@ -171,10 +192,7 @@ async function loadCashBalances() {
 async function loadCities() {
   try {
     const response = await fetch("/api/health", { cache: "no-store" });
-    if (!response.ok) {
-      throw new Error("Не удалось загрузить список филиалов.");
-    }
-    const result = await response.json();
+    const result = await parseApiResponse(response);
     const fragment = document.createDocumentFragment();
     for (const city of result.cities || []) {
       fragment.append(new Option(city, city));

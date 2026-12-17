@@ -52,3 +52,14 @@ Amvera) и его копия `amvera.yml`. Сервер в окружении Am
 внешний интерфейс без этого секрета. При необходимости задайте
 `KSMS_PWA_ALLOWED_ORIGIN` равным HTTPS-origin приложения. Для домена Amvera
 включите HTTPS во вкладке «Домены» проекта.
+
+## Vercel
+
+Set the Vercel project root directory to `mobile_pwa`. The included
+`vercel.json` rewrites `/api/*` requests to the Python WSGI entrypoint at
+`api/index.py`; `requirements.txt` installs its `requests` dependency. The
+PWA supports `/api/balances` and `/api/cash-balances` (POST), `/api/employees`
+(GET), `/api/transfer` (POST), and `/api/health` (GET). API tokens are accepted
+in `Authorization: Bearer <token>` or `X-API-Token` and are sent to MoySklad
+only as a Bearer authorization header. If `KSMS_PWA_ACCESS_KEY` is configured,
+also enter the same value in the PWA's server access-key field.
