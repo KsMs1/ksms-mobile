@@ -1,0 +1,9 @@
+requests
+Pillow
+pyinstaller
+flet==0.28.3
+flet-cli==0.28.3
+flet-desktop==0.28.3
+requests
+Pillow
+pyinstaller

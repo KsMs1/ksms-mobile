@@ -1,0 +1,8 @@
+meta:
+  environment: python
+  toolchain:
+    name: pip
+
+run:
+  command: python3 mobile_pwa/server.py
+  containerPort: 80
