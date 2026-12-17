@@ -126,8 +126,9 @@ def format_amount(value):
 class MoySkladApiClient:
     """Synchronous API client; call its methods from a worker thread."""
 
-    def __init__(self, token, session=None):
+    def __init__(self, token, session=None, timeout=(10, 45)):
         self.session = session or requests.Session()
+        self.timeout = timeout
         self.session.headers.update(
             {
                 "Authorization": f"Bearer {token}",
@@ -147,9 +148,14 @@ class MoySkladApiClient:
             response = self.session.get(
                 self._url(path),
                 params=params,
-                timeout=(10, 45),
+                timeout=self.timeout,
             )
         except requests.Timeout as error:
+            if self.timeout == 8:
+                raise RuntimeError(
+                    "Сервер МойСклад не ответил за 8 сек "
+                    "(возможно, блокировка зарубежного IP Vercel)"
+                ) from error
             raise RuntimeError("МойСклад не ответил вовремя. Проверьте интернет.") from error
         except requests.RequestException as error:
             raise RuntimeError(f"Не удалось подключиться к МойСклад: {error}") from error
@@ -184,9 +190,14 @@ class MoySkladApiClient:
             response = self.session.post(
                 self._url(path),
                 json=body,
-                timeout=(10, 45),
+                timeout=self.timeout,
             )
         except requests.Timeout as error:
+            if self.timeout == 8:
+                raise RuntimeError(
+                    "Сервер МойСклад не ответил за 8 сек "
+                    "(возможно, блокировка зарубежного IP Vercel)"
+                ) from error
             raise RuntimeError("МойСклад не ответил вовремя. Проверьте интернет.") from error
         except requests.RequestException as error:
             raise RuntimeError(f"Не удалось подключиться к МойСклад: {error}") from error

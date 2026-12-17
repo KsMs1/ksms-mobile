@@ -3,7 +3,10 @@ import json
 import unittest
 from unittest.mock import patch
 
+import requests
+
 from api import index
+from mobile_pwa import server
 
 
 class FakeSession:
@@ -20,6 +23,20 @@ class FakeApi:
     def __init__(self, token):
         self.token = token
         self.session = FakeSession()
+
+
+class TimeoutSession(FakeSession):
+    def __init__(self):
+        super().__init__()
+        self.timeouts = []
+
+    def get(self, *args, **kwargs):
+        self.timeouts.append(kwargs["timeout"])
+        raise requests.Timeout()
+
+    def post(self, *args, **kwargs):
+        self.timeouts.append(kwargs["timeout"])
+        raise requests.Timeout()
 
 
 class ApiHandlerTests(unittest.TestCase):
@@ -67,6 +84,36 @@ class ApiHandlerTests(unittest.TestCase):
         with patch.object(index, "MoySkladApiClient", return_value=client):
             index._new_api_client("test-token")
         self.assertFalse(client.session.trust_env)
+
+    def test_mobile_entrypoints_configure_eight_second_timeout(self):
+        client = FakeApi("test-token")
+        with patch.object(index, "MoySkladApiClient", return_value=client) as factory:
+            index._new_api_client("test-token")
+        factory.assert_called_once_with("test-token", timeout=8)
+        self.assertFalse(client.session.trust_env)
+
+        with patch.object(server, "MoySkladApiClient", return_value=client) as factory:
+            handler = object.__new__(server.MobilePwaHandler)
+            handler._api_client("test-token")
+        factory.assert_called_once_with("test-token", timeout=8)
+        self.assertFalse(client.session.trust_env)
+
+    def test_api_get_and_post_use_timeout_and_return_requested_message(self):
+        session = TimeoutSession()
+        client = index.MoySkladApiClient("test-token", session=session, timeout=8)
+        expected = (
+            "Сервер МойСклад не ответил за 8 сек "
+            "(возможно, блокировка зарубежного IP Vercel)"
+        )
+        for request in (
+            lambda: client.get_json("entity/employee"),
+            lambda: client.post_json("entity/paymentout", {}),
+        ):
+            with self.subTest(request=request):
+                with self.assertRaises(RuntimeError) as error:
+                    request()
+                self.assertEqual(str(error.exception), expected)
+        self.assertEqual(session.timeouts, [8, 8])
 
     def test_x_api_token_is_supported(self):
         with patch.object(index, "list_employees", return_value=[]):

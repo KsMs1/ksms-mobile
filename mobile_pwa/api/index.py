@@ -80,7 +80,7 @@ def _read_payload(body):
 
 
 def _new_api_client(token):
-    client = MoySkladApiClient(token)
+    client = MoySkladApiClient(token, timeout=8)
     client.session.trust_env = False
     return client
 

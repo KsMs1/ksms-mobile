@@ -499,7 +499,7 @@ class MobilePwaHandler(BaseHTTPRequestHandler):
         return token
 
     def _api_client(self, token):
-        client = MoySkladApiClient(token)
+        client = MoySkladApiClient(token, timeout=8)
         client.session.trust_env = False
         return client
 
