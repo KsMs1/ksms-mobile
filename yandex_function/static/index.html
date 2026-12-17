@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#101318">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="KS-MS">
+    <meta name="description" content="Мобильные инструменты KS-MS для МойСклад">
+    <link rel="manifest" href="?route=%2Fmanifest.json">
+    <link rel="apple-touch-icon" href="?route=%2Ficons%2Fapple-touch-icon.png">
+    <link rel="icon" href="?route=%2Ficons%2Ficon-192.png" type="image/png">
+    <link rel="stylesheet" href="?route=%2Fstyles.css">
+    <title>KS-MS Mobile</title>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <img src="?route=%2Ficons%2Ficon-192.png" alt="" width="40" height="40">
+          <div>
+            <p class="eyebrow">МОЙСКЛАД</p>
+            <h1>KS-MS <span>Mobile</span></h1>
+          </div>
+        </div>
+        <button class="icon-button" id="settings-open" type="button" aria-label="Настройки">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4Zm8.1 3.2a8.6 8.6 0 0 0-.1-1.3l1.5-1.2-1.5-2.6-1.8.7a8.6 8.6 0 0 0-2.2-1.3l-.3-1.9h-3l-.3 1.9a8.6 8.6 0 0 0-2.2 1.3l-1.8-.7L6.9 9.5l1.5 1.2a8.6 8.6 0 0 0 0 2.6l-1.5 1.2 1.5 2.6 1.8-.7a8.6 8.6 0 0 0 2.2 1.3l.3 1.9h3l.3-1.9a8.6 8.6 0 0 0 2.2-1.3l1.8.7 1.5-2.6-1.5-1.2a8.6 8.6 0 0 0 .1-1.3Z"></path>
+          </svg>
+        </button>
+      </header>
+
+      <main>
+        <section class="screen" id="cash-screen" aria-labelledby="cash-heading">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">ОБЗОР ФИЛИАЛОВ</p>
+              <h2 id="cash-heading">Наличность по филиалам</h2>
+            </div>
+            <button class="icon-button refresh-button" id="cash-refresh" type="button" aria-label="Обновить наличность">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 7v5h-5M4 17v-5h5"></path>
+                <path d="M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5a7 7 0 0 0 11.8-2"></path>
+              </svg>
+            </button>
+          </div>
+          <p class="section-note">Остаток наличных по кассовому счёту каждого города.</p>
+          <div class="notice" id="cash-notice" role="status" aria-live="polite">
+            Для загрузки данных добавьте API-токен в настройках.
+          </div>
+          <ul class="cash-list" id="cash-list" aria-label="Наличные по городам"></ul>
+          <p class="updated-at" id="cash-updated"></p>
+        </section>
+
+        <section class="screen" id="transfer-screen" aria-labelledby="transfer-heading" hidden>
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">ДЕНЬГИ · ПЛАТЁЖ</p>
+              <h2 id="transfer-heading">Перемещение ДС</h2>
+            </div>
+          </div>
+          <div class="recipient-card">
+            <span class="recipient-icon" aria-hidden="true">↗</span>
+            <div>
+              <p class="eyebrow">ПОЛУЧАТЕЛЬ</p>
+              <strong>ИП Чаплиев Артем Валерьевич</strong>
+              <span>ИНН 344599541037 · Наличка ОФИС</span>
+            </div>
+          </div>
+          <form id="transfer-form" class="form-card">
+            <label>
+              <span>Откуда</span>
+              <select id="source-city" name="city" required></select>
+            </label>
+            <label>
+              <span>Автор</span>
+              <select id="employee" name="employee" required>
+                <option value="">Загрузите список сотрудников</option>
+              </select>
+            </label>
+            <label>
+              <span>Сумма, ₽</span>
+              <input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" required>
+            </label>
+            <label>
+              <span>Комментарий</span>
+              <textarea id="comment" name="comment" rows="3" maxlength="1000"></textarea>
+            </label>
+            <button class="primary-button" id="transfer-submit" type="submit">
+              Провести перемещение
+            </button>
+            <p class="form-notice" id="transfer-notice" role="status" aria-live="polite"></p>
+          </form>
+        </section>
+      </main>
+
+      <nav class="bottom-nav" aria-label="Разделы приложения">
+        <button class="nav-button active" type="button" data-screen="cash-screen" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="6" width="18" height="13" rx="2"></rect>
+            <path d="M3 10h18M8 15h.01M16 15h.01"></path>
+          </svg>
+          <span>Наличность</span>
+        </button>
+        <button class="nav-button" type="button" data-screen="transfer-screen">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h15m0 0-4-4m4 4-4 4M20 17H5m0 0 4-4m-4 4 4 4"></path>
+          </svg>
+          <span>Перемещение</span>
+        </button>
+      </nav>
+    </div>
+
+    <dialog id="settings-dialog" class="settings-dialog">
+      <form id="settings-form" method="dialog">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">ЛИЧНЫЕ НАСТРОЙКИ</p>
+            <h2>Подключение</h2>
+          </div>
+          <button class="icon-button" id="settings-close" type="button" aria-label="Закрыть настройки">×</button>
+        </div>
+        <label>
+          <span>API-токен МойСклад</span>
+          <input id="api-token" type="password" autocomplete="new-password" spellcheck="false" required>
+        </label>
+        <label class="checkbox-row">
+          <input id="remember-token" type="checkbox">
+          <span>Запомнить на этом устройстве</span>
+        </label>
+        <label>
+          <span>Ключ доступа к серверу <small>(если настроен)</small></span>
+          <input id="server-key" type="password" autocomplete="new-password" spellcheck="false">
+        </label>
+        <label>
+          <span>URL сервера (Yandex Cloud Function):</span>
+          <input
+            id="api-url"
+            type="url"
+            autocomplete="url"
+            spellcheck="false"
+            placeholder="https://functions.yandexcloud.net/..."
+          >
+        </label>
+        <p class="security-note">
+          Токен хранится только в браузере этого устройства и передаётся серверу только при запросе к МойСклад.
+          Для публичного доступа используйте HTTPS; не сохраняйте токен на общем устройстве.
+        </p>
+        <button class="primary-button" type="submit">Сохранить настройки</button>
+        <button class="text-button" id="settings-clear" type="button">Удалить сохранённые данные</button>
+      </form>
+    </dialog>
+
+    <script src="?route=%2Fapp.js&v=5" defer></script>
+  </body>
+</html>

@@ -3,9 +3,10 @@
 import base64
 import binascii
 import json
+import mimetypes
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 FUNCTION_ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = FUNCTION_ROOT.parent
@@ -38,6 +39,7 @@ ROUTE_METHODS = {
     "/api/cash-balances": {"POST"},
     "/api/transfer": {"POST"},
 }
+STATIC_ROOT = FUNCTION_ROOT / "static"
 
 
 class RequestPayloadError(ValueError):
@@ -56,6 +58,48 @@ def _response(status, payload):
         "statusCode": status,
         "headers": CORS_HEADERS,
         "body": body,
+    }
+
+
+def _static_response(path):
+    static_path = unquote(path).lstrip("/")
+    if not static_path:
+        static_path = "index.html"
+    try:
+        file_path = (STATIC_ROOT / static_path).resolve()
+        if not file_path.is_relative_to(STATIC_ROOT.resolve()):
+            return _response(404, {"error": "Static file not found."})
+        content = file_path.read_bytes()
+    except (OSError, ValueError):
+        return _response(404, {"error": "Static file not found."})
+
+    content_type = mimetypes.guess_type(file_path.name)[0] or "application/octet-stream"
+    if file_path.suffix.lower() == ".js":
+        content_type = "application/javascript"
+    elif file_path.name == "manifest.json":
+        content_type = "application/manifest+json"
+    elif file_path.suffix.lower() == ".css":
+        content_type = "text/css"
+
+    response_headers = dict(CORS_HEADERS)
+    if file_path.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"}:
+        response_headers["Content-Type"] = content_type
+        return {
+            "statusCode": 200,
+            "headers": response_headers,
+            "body": base64.b64encode(content).decode("ascii"),
+            "isBase64Encoded": True,
+        }
+    if content_type.startswith("text/") or content_type.endswith("+json") or content_type in {
+        "application/json",
+        "application/javascript",
+    }:
+        content_type = f"{content_type}; charset=utf-8"
+    response_headers["Content-Type"] = content_type
+    return {
+        "statusCode": 200,
+        "headers": response_headers,
+        "body": content.decode("utf-8"),
     }
 
 
@@ -125,11 +169,40 @@ def handler(event, context):
 
     query_parameters = event.get("queryStringParameters")
     query_parameters = query_parameters if isinstance(query_parameters, dict) else {}
-    route = query_parameters.get("route")
-    if route is None:
-        route = event.get("url") or event.get("path") or "/"
+    request_url = event.get("url") or event.get("path") or "/"
+    url_query_parameters = parse_qs(
+        urlsplit(str(request_url)).query,
+        keep_blank_values=True,
+    )
+    if "route" in query_parameters:
+        route = query_parameters.get("route") or "/"
+    elif "file" in query_parameters:
+        route = query_parameters.get("file") or "/"
+    elif "route" in url_query_parameters:
+        route = url_query_parameters["route"][0] or "/"
+    elif "file" in url_query_parameters:
+        route = url_query_parameters["file"][0] or "/"
+    else:
+        route = request_url
+        route_path = urlsplit(str(route)).path
+        if (
+            method == "GET"
+            and route_path not in {"", "/"}
+            and not route_path.startswith("/api/")
+            and not Path(unquote(route_path)).suffix
+        ):
+            route = "/"
     path = urlsplit(str(route)).path
+    if path and not path.startswith("/"):
+        path = f"/{path}"
 
+    is_api_request = path.startswith("/api/") or method == "POST"
+    if method == "OPTIONS":
+        return _response(200, "")
+    if not is_api_request:
+        if method != "GET":
+            return _response(405, {"error": "Method not allowed."})
+        return _static_response(path)
     if path not in ROUTE_METHODS:
         return _response(404, {"error": "API route not found."})
     if method not in ROUTE_METHODS[path]:

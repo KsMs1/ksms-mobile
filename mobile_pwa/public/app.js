@@ -121,10 +121,9 @@ async function parseApiResponse(response) {
 }
 
 function apiRequestUrl(path) {
-  const baseUrl = state.apiUrl.trim().replace(/\/+$/, "");
-  if (!baseUrl) {
-    return path;
-  }
+  const customBaseUrl = state.apiUrl.trim();
+  const baseUrl = (customBaseUrl || `${window.location.origin}${window.location.pathname}`)
+    .replace(/\/+$/, "");
   const separator = baseUrl.includes("?") ? "&" : "?";
   return `${baseUrl}${separator}route=${encodeURIComponent(path)}`;
 }
@@ -135,13 +134,7 @@ async function apiRequest(path, options = {}) {
     throw new Error("Сначала добавьте API-токен в настройках.");
   }
   const headers = new Headers(options.headers || {});
-  const useCustomApiUrl = Boolean(state.apiUrl.trim());
-  if (useCustomApiUrl) {
-    headers.set("X-Ms-Token", state.apiToken);
-  } else {
-    headers.set("Authorization", `Bearer ${state.apiToken}`);
-    headers.set("X-PWA-Access-Key", state.accessKey);
-  }
+  headers.set("X-Ms-Token", state.apiToken);
   headers.set("Accept", "application/json");
   if (options.body) {
     headers.set("Content-Type", "application/json");
@@ -348,7 +341,12 @@ restoreSettings();
 loadCities();
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/sw.js").catch(() => {
+  const isFunctionRoutedPage =
+    new URLSearchParams(window.location.search).has("route");
+  const serviceWorkerUrl = isFunctionRoutedPage
+    ? `${window.location.origin}${window.location.pathname}?route=%2Fsw.js`
+    : "/sw.js";
+  navigator.serviceWorker.register(serviceWorkerUrl).catch(() => {
     // The app remains usable online when service-worker installation is blocked.
   });
 }

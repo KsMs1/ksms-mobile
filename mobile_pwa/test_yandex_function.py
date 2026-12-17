@@ -1,3 +1,4 @@
+import base64
 import json
 import unittest
 from unittest.mock import patch
@@ -133,6 +134,87 @@ class YandexFunctionTests(unittest.TestCase):
                 response = index.handler(event, None)
                 self.assertEqual(response["statusCode"], 200)
                 self.assertIs(response["headers"], index.CORS_HEADERS)
+
+    def test_function_url_query_route_and_empty_route(self):
+        javascript = index.handler(
+            {
+                "httpMethod": "GET",
+                "url": "https://functions.yandexcloud.net/id?route=%2Fapp.js",
+            },
+            None,
+        )
+        index_page = index.handler(
+            {
+                "httpMethod": "GET",
+                "queryStringParameters": {"route": ""},
+                "path": "/function-id",
+            },
+            None,
+        )
+        function_root = index.handler(
+            {"httpMethod": "GET", "path": "/function-id"},
+            None,
+        )
+        self.assertEqual(javascript["statusCode"], 200)
+        self.assertIn("application/javascript", javascript["headers"]["Content-Type"])
+        self.assertEqual(index_page["statusCode"], 200)
+        self.assertIn("text/html", index_page["headers"]["Content-Type"])
+        self.assertEqual(function_root["statusCode"], 200)
+        self.assertIn("text/html", function_root["headers"]["Content-Type"])
+
+    def test_function_serves_embedded_html_javascript_and_png(self):
+        html = index.handler({"httpMethod": "GET", "path": "/"}, None)
+        resources = {
+            "app.js": "application/javascript",
+            "styles.css": "text/css",
+            "manifest.json": "application/manifest+json",
+            "sw.js": "application/javascript",
+        }
+        for filename, expected_type in resources.items():
+            with self.subTest(filename=filename):
+                response = index.handler(
+                    {
+                        "httpMethod": "GET",
+                        "queryStringParameters": {"file": filename},
+                    },
+                    None,
+                )
+                self.assertEqual(response["statusCode"], 200)
+                self.assertIn(expected_type, response["headers"]["Content-Type"])
+                self.assertFalse(response.get("isBase64Encoded", False))
+        png = index.handler(
+            {
+                "httpMethod": "GET",
+                "queryStringParameters": {"route": "/icons/icon-192.png"},
+            },
+            None,
+        )
+        self.assertEqual(html["statusCode"], 200)
+        self.assertIn("text/html", html["headers"]["Content-Type"])
+        self.assertIn("?route=%2Fapp.js", html["body"])
+        self.assertEqual(png["statusCode"], 200)
+        self.assertTrue(png["isBase64Encoded"])
+        self.assertEqual(png["headers"]["Content-Type"], "image/png")
+        self.assertTrue(base64.b64decode(png["body"]).startswith(b"\x89PNG\r\n\x1a\n"))
+
+    def test_static_paths_are_confined_and_not_api_proxies(self):
+        traversal = index.handler(
+            {
+                "httpMethod": "GET",
+                "queryStringParameters": {"route": "/../requirements.txt"},
+            },
+            None,
+        )
+        missing = index.handler(
+            {
+                "httpMethod": "GET",
+                "queryStringParameters": {"route": "/missing.css"},
+            },
+            None,
+        )
+        self.assertEqual(traversal["statusCode"], 404)
+        self.assertEqual(missing["statusCode"], 404)
+        self.assertEqual(traversal["headers"], index.CORS_HEADERS)
 
 
 if __name__ == "__main__":
