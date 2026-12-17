@@ -122,7 +122,11 @@ async function parseApiResponse(response) {
 
 function apiRequestUrl(path) {
   const baseUrl = state.apiUrl.trim().replace(/\/+$/, "");
-  return baseUrl ? `${baseUrl}${path}` : path;
+  if (!baseUrl) {
+    return path;
+  }
+  const separator = baseUrl.includes("?") ? "&" : "?";
+  return `${baseUrl}${separator}route=${encodeURIComponent(path)}`;
 }
 
 async function apiRequest(path, options = {}) {
@@ -131,9 +135,14 @@ async function apiRequest(path, options = {}) {
     throw new Error("Сначала добавьте API-токен в настройках.");
   }
   const headers = new Headers(options.headers || {});
-  headers.set("Authorization", `Bearer ${state.apiToken}`);
+  const useCustomApiUrl = Boolean(state.apiUrl.trim());
+  if (useCustomApiUrl) {
+    headers.set("X-Ms-Token", state.apiToken);
+  } else {
+    headers.set("Authorization", `Bearer ${state.apiToken}`);
+    headers.set("X-PWA-Access-Key", state.accessKey);
+  }
   headers.set("Accept", "application/json");
-  headers.set("X-PWA-Access-Key", state.accessKey);
   if (options.body) {
     headers.set("Content-Type", "application/json");
   }

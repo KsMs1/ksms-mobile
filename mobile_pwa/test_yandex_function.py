@@ -25,12 +25,18 @@ class YandexFunctionTests(unittest.TestCase):
         response = index.handler({"httpMethod": "OPTIONS"}, None)
         self.assertEqual(response["statusCode"], 200)
         self.assertEqual(response["body"], "")
-        self.assertEqual(response["headers"]["Access-Control-Allow-Origin"], "*")
-        self.assertEqual(response["headers"]["Access-Control-Allow-Headers"], "*")
         self.assertEqual(
-            response["headers"]["Access-Control-Allow-Methods"],
-            "GET, POST, OPTIONS",
+            response["headers"],
+            {
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+                "Access-Control-Allow-Headers": (
+                    "Content-Type, Authorization, X-Ms-Token, X-API-Token"
+                ),
+                "Content-Type": "application/json; charset=utf-8",
+            },
         )
+        self.assertIs(response["headers"], index.CORS_HEADERS)
 
     def test_headers_are_case_insensitive_and_bearer_auth_works(self):
         client = FakeApi("secret")
@@ -41,7 +47,8 @@ class YandexFunctionTests(unittest.TestCase):
             response = index.handler(
                 {
                     "httpMethod": "GET",
-                    "path": "/api/employees",
+                    "path": "/ignored",
+                    "queryStringParameters": {"route": "/api/employees"},
                     "headers": {"aUtHoRiZaTiOn": "Bearer secret"},
                 },
                 None,
@@ -63,7 +70,8 @@ class YandexFunctionTests(unittest.TestCase):
             response = index.handler(
                 {
                     "httpMethod": "POST",
-                    "path": "/api/transfer",
+                    "path": "/ignored",
+                    "queryStringParameters": {"route": "/api/transfer"},
                     "headers": {"X-Ms-Token": "secret"},
                     "body": '{"amount":"125"}',
                 },
@@ -94,8 +102,37 @@ class YandexFunctionTests(unittest.TestCase):
                 None,
             )
         self.assertEqual(response["statusCode"], 502)
-        self.assertIn("Access-Control-Allow-Origin", response["headers"])
+        self.assertIs(response["headers"], index.CORS_HEADERS)
         self.assertIn("8 сек", json.loads(response["body"])["error"])
+
+
+    def test_all_error_responses_include_cors_headers(self):
+        unknown_route = index.handler(
+            {
+                "httpMethod": "GET",
+                "queryStringParameters": {"route": "/api/missing"},
+            },
+            None,
+        )
+        missing_token = index.handler(
+            {
+                "httpMethod": "GET",
+                "queryStringParameters": {"route": "/api/employees"},
+            },
+            None,
+        )
+        for response in (unknown_route, missing_token):
+            self.assertIs(response["headers"], index.CORS_HEADERS)
+
+    def test_route_falls_back_to_url_then_path(self):
+        for event in (
+            {"httpMethod": "GET", "url": "https://example.test/api/health"},
+            {"httpMethod": "GET", "path": "/api/health"},
+        ):
+            with self.subTest(event=event):
+                response = index.handler(event, None)
+                self.assertEqual(response["statusCode"], 200)
+                self.assertIs(response["headers"], index.CORS_HEADERS)
 
 
 if __name__ == "__main__":

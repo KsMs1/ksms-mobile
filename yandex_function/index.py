@@ -27,8 +27,8 @@ from server import (  # noqa: E402
 
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Ms-Token, X-API-Token",
     "Content-Type": "application/json; charset=utf-8",
 }
 ROUTE_METHODS = {
@@ -54,7 +54,7 @@ def _response(status, payload):
     )
     return {
         "statusCode": status,
-        "headers": dict(CORS_HEADERS),
+        "headers": CORS_HEADERS,
         "body": body,
     }
 
@@ -109,23 +109,27 @@ def _new_api_client(token):
 
 def handler(event, context):
     event = event if isinstance(event, dict) else {}
+    request_context = event.get("requestContext")
+    request_context = request_context if isinstance(request_context, dict) else {}
+    http_context = request_context.get("http")
+    http_context = http_context if isinstance(http_context, dict) else {}
+    method = str(event.get("httpMethod") or http_context.get("method") or "GET").upper()
+    if method == "OPTIONS":
+        return {"statusCode": 200, "headers": CORS_HEADERS, "body": ""}
+
     request_headers = event.get("headers") or {}
     headers_lower = {
         str(key).lower(): value
         for key, value in request_headers.items()
     } if isinstance(request_headers, dict) else {}
 
-    request_context = event.get("requestContext")
-    request_context = request_context if isinstance(request_context, dict) else {}
-    http_context = request_context.get("http")
-    http_context = http_context if isinstance(http_context, dict) else {}
-    method = event.get("httpMethod") or http_context.get("method") or "GET"
-    method = str(method).upper()
-    if method == "OPTIONS":
-        return _response(200, "")
+    query_parameters = event.get("queryStringParameters")
+    query_parameters = query_parameters if isinstance(query_parameters, dict) else {}
+    route = query_parameters.get("route")
+    if route is None:
+        route = event.get("url") or event.get("path") or "/"
+    path = urlsplit(str(route)).path
 
-    path = event.get("path") or event.get("rawPath") or "/"
-    path = urlsplit(str(path)).path
     if path not in ROUTE_METHODS:
         return _response(404, {"error": "API route not found."})
     if method not in ROUTE_METHODS[path]:
