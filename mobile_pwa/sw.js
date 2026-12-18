@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "ksms-mobile-shell-v6";
+const CACHE_NAME = "ksms-mobile-shell-v7";
 const functionRoutedPage = new URL(self.location.href).searchParams.has("route");
 const functionUrl = `${self.location.origin}${self.location.pathname}`;
 const routeUrl = (route) => functionRoutedPage
@@ -11,9 +11,11 @@ const SHELL_FILES = [
   `${routeUrl("/app.js")}${functionRoutedPage ? "&" : "?"}v=5`,
   routeUrl("/styles.css"),
   routeUrl("/manifest.json"),
-  routeUrl("/icons/icon-192.png"),
-  routeUrl("/icons/icon-512.png"),
-  routeUrl("/icons/apple-touch-icon.png"),
+  `${routeUrl("/icons/icon-192.png")}${functionRoutedPage ? "&" : "?"}v=2`,
+  `${routeUrl("/icons/icon-512.png")}${functionRoutedPage ? "&" : "?"}v=2`,
+  `${routeUrl("/icons/apple-touch-icon.png")}${functionRoutedPage ? "&" : "?"}v=2`,
+  `${routeUrl("/icons/favicon.png")}${functionRoutedPage ? "&" : "?"}v=2`,
+  `${routeUrl("/icons/logo.png")}${functionRoutedPage ? "&" : "?"}v=2`,
 ];
 
 self.addEventListener("install", (event) => {

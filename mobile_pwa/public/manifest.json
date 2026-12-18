@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "KS-MS Mobile",
+  "short_name": "KS-MS",
+  "description": "РќР°Р»РёС‡РЅРѕСЃС‚СЊ РїРѕ С„РёР»РёР°Р»Р°Рј Рё РїРµСЂРµРјРµС‰РµРЅРёРµ РґРµРЅРµР¶РЅС‹С… СЃСЂРµРґСЃС‚РІ",
+  "lang": "ru",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101318",
+  "theme_color": "#101318",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png?v=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png?v=2",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

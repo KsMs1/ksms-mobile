@@ -1,7 +1,12 @@
 import base64
+import html
 import json
+import re
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
+from PIL import Image
 
 from yandex_function import index
 
@@ -215,6 +220,48 @@ class YandexFunctionTests(unittest.TestCase):
         self.assertEqual(traversal["statusCode"], 404)
         self.assertEqual(missing["statusCode"], 404)
         self.assertEqual(traversal["headers"], index.CORS_HEADERS)
+
+    def test_mobile_icon_sizes_formats_and_cache_versions_are_consistent(self):
+        repository_root = Path(__file__).resolve().parents[1]
+        icon_directories = (
+            repository_root / "mobile_pwa" / "icons",
+            repository_root / "mobile_pwa" / "public" / "icons",
+            repository_root / "yandex_function" / "static" / "icons",
+        )
+        expected_sizes = {
+            "apple-touch-icon.png": (180, 180),
+            "icon-192.png": (192, 192),
+            "icon-512.png": (512, 512),
+            "favicon.png": (64, 64),
+            "logo.png": (128, 128),
+        }
+        for directory in icon_directories:
+            for filename, size in expected_sizes.items():
+                with self.subTest(directory=directory, filename=filename):
+                    with Image.open(directory / filename) as icon:
+                        self.assertEqual(icon.size, size)
+                        self.assertEqual(icon.mode, "RGB")
+
+        html_paths = (
+            repository_root / "mobile_pwa" / "index.html",
+            repository_root / "mobile_pwa" / "public" / "index.html",
+            repository_root / "yandex_function" / "static" / "index.html",
+        )
+        for path in html_paths:
+            page = html.unescape(path.read_text(encoding="utf-8"))
+            for filename in ("apple-touch-icon.png", "favicon.png", "logo.png"):
+                self.assertRegex(page, rf"{re.escape(filename)}(?:\?|&)v=2")
+
+        manifest_paths = (
+            repository_root / "mobile_pwa" / "manifest.json",
+            repository_root / "mobile_pwa" / "public" / "manifest.json",
+            repository_root / "yandex_function" / "static" / "manifest.json",
+        )
+        for path in manifest_paths:
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            self.assertTrue(
+                all(re.search(r"[?&]v=2(?:&|$)", icon["src"]) for icon in manifest["icons"])
+            )
 
 
 if __name__ == "__main__":
